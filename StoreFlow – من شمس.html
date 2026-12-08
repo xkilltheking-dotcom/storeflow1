@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StoreFlow – من شمس</title>
+<meta name="claude:search" content="StoreFlow is an Arabic store management dashboard by Shams company. Users record products, sales and expenses, see daily, monthly and yearly net profit, spend coins on an AI-style business assistant that finds best sellers and suggests marketing ideas. Looks like a small POS or Shopify-style admin panel.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff8ee;--card:#ffffff;--tx:#2b2118;--mut:#7a6a58;--pri:#f08a00;--pri2:#ffb340;--bd:#f0e2cc;--ok:#1d9a5a;--bad:#d64545}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16120d;--card:#211b14;--tx:#f5ecdf;--mut:#b3a28b;--bd:#372d20}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16120d;--card:#211b14;--tx:#f5ecdf;--mut:#b3a28b;--bd:#372d20}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#2b1800;flex-wrap:wrap}
+header h1{margin:0;font-size:22px}header small{display:block;font-size:12px;opacity:.8}
+.coins{background:#2b1800;color:#ffd27a;padding:6px 14px;border-radius:99px;font-weight:700}
+nav{display:flex;gap:6px;padding:10px 14px;overflow-x:auto}
+nav button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;font:inherit}
+nav button.on{background:var(--pri);color:#2b1800;border-color:var(--pri);font-weight:700}
+main{max-width:980px;margin:0 auto;padding:6px 14px 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:15px;color:var(--mut)}
+.big{font-size:26px;font-weight:800}.pos{color:var(--ok)}.neg{color:var(--bad)}
+input,select{padding:9px;border-radius:9px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.row>*{flex:1 1 120px}
+.btn{background:var(--pri);color:#2b1800;border:0;padding:9px 16px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
+.btn.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mut)}
+.tip{padding:10px 12px;border-radius:10px;background:var(--bg);border-inline-start:4px solid var(--pri);margin:8px 0}
+footer{text-align:center;color:var(--mut);padding:18px;font-size:13px}
+.muted{color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🌊 StoreFlow</h1><small>من صنع شركة شمس ☀️</small></div>
+  <div class="coins" id="coins"></div>
+</header>
+<nav id="nav"></nav>
+<main id="app"></main>
+<footer>StoreFlow © شركة شمس — كل الحقوق محفوظة</footer>
+<script>
+const K='storeflow_v1';
+let S={coins:50,products:[],sales:[],expenses:[],closed:[]};
+try{const r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const AI_COST=5;
+let tab='dash',aiOut=null;
+const tabs=[['dash','📊 الرئيسية'],['prod','📦 المنتجات'],['sale','🧾 المبيعات'],['exp','💸 المصاريف'],['ai','🤖 المساعد الذكي'],['coin','🪙 الكوينات']];
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=n=>(Math.round(n*100)/100).toLocaleString('ar-EG')+' ج.م';
+const num=id=>parseFloat(document.getElementById(id).value)||0;
+function profit(p){
+  const s=S.sales.filter(x=>x.date.startsWith(p)),e=S.expenses.filter(x=>x.date.startsWith(p));
+  const rev=s.reduce((a,x)=>a+x.price*x.qty,0),cogs=s.reduce((a,x)=>a+x.cost*x.qty,0),ex=e.reduce((a,x)=>a+x.amount,0);
+  return{rev,cogs,ex,net:rev-cogs-ex};
+}
+function pcard(t,p){const r=profit(p);return `<div class="card"><h3>${t}</h3><div class="big ${r.net>=0?'pos':'neg'}">${fm(r.net)}</div><div class="muted">مبيعات ${fm(r.rev)} • تكلفة ${fm(r.cogs)} • مصاريف ${fm(r.ex)}</div></div>`}
+function view(){
+  document.getElementById('coins').textContent='🪙 '+S.coins+' كوين';
+  document.getElementById('nav').innerHTML=tabs.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
+  const t=today();let h='';
+  if(tab==='dash'){
+    h=`<div class="grid">${pcard('صافي ربح اليوم',t)}${pcard('صافي ربح الشهر',t.slice(0,7))}${pcard('صافي ربح السنة',t.slice(0,4))}</div>
+    <div class="card"><h3>قفل اليوم</h3><p class="muted">يحسب صافي ربح اليوم ويحفظه في السجل.</p><button class="btn" onclick="closeDay()">قفل اليوم وحساب الربح</button>
+    ${S.products.length?'':' <button class="btn g" onclick="demo()">تحميل بيانات تجريبية</button>'}</div>
+    <div class="card"><h3>سجل الأيام المقفولة</h3><div class="tw"><table><tr><th>التاريخ</th><th>صافي الربح</th></tr>${S.closed.slice().reverse().slice(0,15).map(c=>`<tr><td>${c.date}</td><td class="${c.net>=0?'pos':'neg'}">${fm(c.net)}</td></tr>`).join('')||'<tr><td colspan="2" class="muted">لا يوجد بعد</td></tr>'}</table></div></div>`;
+  }else if(tab==='prod'){
+    h=`<div class="card"><h3>إضافة منتج</h3><div class="row"><input id="pn" placeholder="اسم المنتج"><input id="pc" type="number" min="0" placeholder="سعر التكلفة"><input id="pp" type="number" min="0" placeholder="سعر البيع"><input id="ps" type="number" min="0" placeholder="الكمية"></div><button class="btn" onclick="addProd()">إضافة</button></div>
+    <div class="card tw"><table><tr><th>المنتج</th><th>تكلفة</th><th>بيع</th><th>مخزون</th><th></th></tr>${S.products.map(p=>`<tr><td>${esc(p.name)}</td><td>${fm(p.cost)}</td><td>${fm(p.price)}</td><td>${p.stock}</td><td><button class="btn g" onclick="delProd('${p.id}')">حذف</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">أضف أول منتج</td></tr>'}</table></div>`;
+  }else if(tab==='sale'){
+    h=`<div class="card"><h3>تسجيل بيع</h3><div class="row"><select id="sp">${S.products.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.stock})</option>`).join('')}</select><input id="sq" type="number" min="1" value="1"></div><button class="btn" onclick="addSale()">تسجيل</button></div>
+    <div class="card tw"><table><tr><th>التاريخ</th><th>المنتج</th><th>الكمية</th><th>الإجمالي</th></tr>${S.sales.slice().reverse().slice(0,30).map(x=>`<tr><td>${x.date}</td><td>${esc(x.name)}</td><td>${x.qty}</td><td>${fm(x.price*x.qty)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">لا مبيعات بعد</td></tr>'}</table></div>`;
+  }else if(tab==='exp'){
+    h=`<div class="card"><h3>إضافة مصروف</h3><div class="row"><input id="et" placeholder="البند (إيجار، كهرباء...)"><input id="ea" type="number" min="0" placeholder="المبلغ"></div><button class="btn" onclick="addExp()">إضافة</button></div>
+    <div class="card tw"><table><tr><th>التاريخ</th><th>البند</th><th>المبلغ</th></tr>${S.expenses.slice().reverse().slice(0,30).map(x=>`<tr><td>${x.date}</td><td>${esc(x.title)}</td><td>${fm(x.amount)}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">لا مصاريف</td></tr>'}</table></div>`;
+  }else if(tab==='ai'){
+    h=`<div class="card"><h3>المساعد الذكي</h3><p>يحلل بياناتك ويقولك إيه الأكثر مبيعًا وإزاي تحسّنه، ويقترح خطط تسويق. التكلفة: <b>${AI_COST} كوين</b> للتحليل.</p><button class="btn" onclick="runAI()">حلّل بياناتي 🤖</button></div>
+    ${aiOut?`<div class="card">${aiOut}</div>`:''}`;
+  }else{
+    h=`<div class="card"><h3>رصيدك</h3><div class="big">🪙 ${S.coins} كوين</div><p class="muted">الشحن بالفلوس هيتفعّل قريبًا. دلوقتي ممكن تاخد كوينات تجريبية.</p><button class="btn g" onclick="S.coins+=20;save();view()">+20 كوين تجريبي</button> <button class="btn" disabled style="opacity:.5">شحن بالفلوس (قريبًا)</button></div>`;
+  }
+  document.getElementById('app').innerHTML=h;
+}
+function go(t){tab=t;view()}
+function addProd(){const n=document.getElementById('pn').value.trim();if(!n)return;S.products.push({id:uid(),name:n,cost:num('pc'),price:num('pp'),stock:num('ps')});save();view()}
+function delProd(id){S.products=S.products.filter(p=>p.id!==id);save();view()}
+function addSale(){const p=S.products.find(x=>x.id===document.getElementById('sp').value);const q=num('sq');if(!p||q<1)return;if(q>p.stock){alert&&0;document.getElementById('sq').value='';document.getElementById('sq').placeholder='المخزون '+p.stock+' فقط';return}p.stock-=q;S.sales.push({id:uid(),name:p.name,qty:q,price:p.price,cost:p.cost,date:today()});save();view()}
+function addExp(){const t=document.getElementById('et').value.trim(),a=num('ea');if(!t||a<=0)return;S.expenses.push({id:uid(),title:t,amount:a,date:today()});save();view()}
+function closeDay(){const t=today(),r=profit(t);S.closed=S.closed.filter(c=>c.date!==t);S.closed.push({date:t,net:r.net});save();view()}
+function demo(){
+  S.products=[{id:'a',name:'قميص قطن',cost:120,price:220,stock:30},{id:'b',name:'حذاء رياضي',cost:400,price:520,stock:4},{id:'c',name:'شنطة',cost:150,price:200,stock:12},{id:'d',name:'كاب',cost:30,price:90,stock:50}];
+  const t=today();S.sales=[];[['a',9],['b',5],['c',3],['a',4],['d',1]].forEach(([i,q])=>{const p=S.products.find(x=>x.id===i);S.sales.push({id:uid(),name:p.name,qty:q,price:p.price,cost:p.cost,date:t})});
+  S.expenses=[{id:uid(),title:'إيجار',amount:300,date:t}];save();view();
+}
+function runAI(){
+  if(S.coins<AI_COST){aiOut='<b>رصيدك مش كفاية.</b> اشحن كوينات من تبويب الكوينات.';view();return}
+  if(!S.sales.length){aiOut='مفيش مبيعات كفاية للتحليل. سجّل بعض المبيعات الأول.';view();return}
+  S.coins-=AI_COST;save();
+  const m={};S.sales.forEach(x=>{const o=m[x.name]||(m[x.name]={name:x.name,q:0,rev:0,pr:0,price:x.price,cost:x.cost});o.q+=x.qty;o.rev+=x.price*x.qty;o.pr+=(x.price-x.cost)*x.qty});
+  const L=Object.values(m),top=L.slice().sort((a,b)=>b.q-a.q)[0],best=L.slice().sort((a,b)=>b.pr-a.pr)[0];
+  const T=[];
+  T.push(`🏆 الأكثر مبيعًا: <b>${esc(top.name)}</b> (${top.q} قطعة). فكّر تعمل منه باقات (اشترِ 2 وخد خصم) وتحطه في أول المتجر والإعلانات.`);
+  if(best.name!==top.name)T.push(`💰 الأعلى ربحًا: <b>${esc(best.name)}</b> (${fm(best.pr)}). ركّز عليه في الإعلانات لأن كل بيعة بتجيب ربح أكبر.`);
+  L.forEach(o=>{const mg=(o.price-o.cost)/o.price*100;if(mg<30)T.push(`⚠️ هامش ربح <b>${esc(o.name)}</b> حوالي ${Math.round(mg)}% بس. جرّب ترفع السعر شوية أو تفاوض على تكلفة أقل.`)});
+  S.products.forEach(p=>{if(p.stock<=5&&m[p.name])T.push(`📉 مخزون <b>${esc(p.name)}</b> قرب يخلص (${p.stock}). اطلب كمية جديدة قبل ما تخسر مبيعات.`);if(!m[p.name])T.push(`😴 <b>${esc(p.name)}</b> ماتباعش. جرّب عرض خاص أو صور أحسن أو اربطه بمنتج أكثر مبيعًا.`)});
+  const r=profit(today().slice(0,7));if(r.rev>0&&r.ex/r.rev>.3)T.push(`🧮 المصاريف ${Math.round(r.ex/r.rev*100)}% من مبيعات الشهر، وده عالي. راجع البنود الكبيرة.`);
+  T.push(`📣 أفكار تسويق: (١) ريلز قصير لـ${esc(top.name)} على إنستجرام وتيك توك. (٢) كود خصم للعميل اللي يرجع تاني. (٣) خصم آخر الأسبوع على المنتجات الراكدة. (٤) اطلب من العملاء تقييمات وصور.`);
+  aiOut='<h3>نتيجة التحليل</h3>'+T.map(x=>`<div class="tip">${x}</div>`).join('')+`<p class="muted">اتخصم ${AI_COST} كوين. رصيدك: ${S.coins}</p>`;
+  view();
+}
+view();
+</script>
+</body>
+</html>
